@@ -177,11 +177,17 @@ final class ConfigurationLoaderTest extends TestCase
     {
         file_put_contents($this->tmpDir . '/fluidstan.neon', "includes: [fluidstan-baseline.neon]\nparameters:\n    strict: true\n");
         file_put_contents($this->tmpDir . '/fluidstan-baseline.neon', "parameters:\n    ignoreErrors: ['#x#']\n");
-        $before = \count(InstalledVersions::getAllRawData());
+        // The installations are compared by their root paths, not counted: some Composer versions list
+        // the project's own installation twice from the second call on
+        $installations = static fn(): array => array_values(array_unique(array_map(
+            static fn(array $installed): string => $installed['root']['install_path'],
+            InstalledVersions::getAllRawData(),
+        )));
+        $before = $installations();
 
         (new ConfigurationLoader())->load($this->tmpDir . '/fluidstan.neon', $this->tmpDir, $this->tmpDir . '/other-baseline.neon');
 
-        $this->assertCount($before, InstalledVersions::getAllRawData());
+        $this->assertSame($before, $installations());
     }
 
     public function testAMissingIncludeIsAnError(): void
