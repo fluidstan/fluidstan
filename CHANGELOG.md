@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- **Scalars for enum arguments.** Where the installed Fluid converts a scalar to a case of the enum an
+  argument is declared with (`StrictArgumentProcessor::convertValueToEnum()`, proposed in
+  TYPO3/Fluid#1396 and in no release yet), `icon="add"` is no longer reported: a constant passes when
+  it is a backing value, an integer-like string for an `int` backed enum, or a case name, short or
+  fully qualified. A constant that matches no case stays a `fluidstan.argument.type` error and names
+  the valid values and case names. A `string` or `int` that is not constant passes, and is reported as
+  `fluidstan.argument.cast` in strict mode. Union types that contain an enum are not converted, as in
+  Fluid. With a Fluid that does not convert, nothing changes; `phpstan.parameters.fluidstan.enumConversion`
+  overrides the detection.
+
 ### Changed
 
 - **Loose equality with PHPStan 2.3.6 and later.** PHPStan narrows after `==` with a literal that null
@@ -9,6 +21,7 @@
   `<f:if condition="{label} == 'abc'">` a `string|null` is a `string` now, where it used to stay
   nullable. Nothing changes with earlier PHPStan versions. The README's "Conditions" section and the
   test suite, which expected the earlier outcome with every version, follow.
+- `fluidstan` keys under `phpstan.parameters` are merged with FluidStan's own instead of replacing them.
 
 ## 0.3.1
 

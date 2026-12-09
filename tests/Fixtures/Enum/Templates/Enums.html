@@ -1,0 +1,29 @@
+<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers" xmlns:fe="http://typo3.org/ns/FluidStan/Tests/Fixtures/Enum/Components/EnumCollection" data-namespace-typo3-fluid="true">
+<f:comment>
+    @var FluidStan\Tests\Fixtures\Enum\Model\Icon icon
+    @var string name
+    @var int number
+    @var float ratio
+    @var '2' two
+    @var ' 2' padded
+    @var '02' zeroed
+    @var 'add'|'remove' known
+    @var 'add'|'nope' partly
+    @var FluidStan\Tests\Fixtures\Enum\Model\Icon|'remove' mixed
+</f:comment>
+<fe:atom.chip icon="add" priority="1" suit="HEARTS" />
+<fe:atom.chip icon="{icon}" priority="{two}" suit="FluidStan\Tests\Fixtures\Enum\Model\Suit::SPADES" />
+<fe:atom.chip icon="REMOVE" priority="HIGH" suit="\FluidStan\Tests\Fixtures\Enum\Model\Suit::SPADES" />
+<fe:atom.chip icon="DEFAULT" priority="{padded}" />
+<fe:atom.chip icon="{known}" priority="{null}" />
+<fe:atom.chip icon="{mixed}" />
+<fe:atom.chip icon="doesNotExist" priority="3" suit="hearts" />
+<fe:atom.chip icon="HIDDEN" priority="{zeroed}" suit="FluidStan\Tests\Fixtures\Enum\Model\Icon::ADD" />
+<fe:atom.chip icon="{partly}" />
+<fe:atom.chip icon="{name}" priority="{number}" suit="{name}" />
+<fe:atom.chip icon="{number}" priority="{ratio}" suit="{number}" />
+<fe:atom.chip icon="{true}" />
+<fe:atom.chip icon="add" either="add" />
+<fe:atom.chip icon="add" either="{icon}" />
+<fe:atom.chip icon="add" nothing="{name}" />
+</html>

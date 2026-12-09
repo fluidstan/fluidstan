@@ -9,6 +9,7 @@ use FluidStan\Runner\GeneratedConfigWriter;
 use FluidStan\Tests\TemporaryDirectory;
 use Nette\Neon\Neon;
 use PHPUnit\Framework\TestCase;
+use TYPO3Fluid\Fluid\Core\ViewHelper\StrictArgumentProcessor;
 
 final class GeneratedConfigWriterTest extends TestCase
 {
@@ -36,7 +37,30 @@ final class GeneratedConfigWriterTest extends TestCase
         $this->assertSame('/project/.cache/fluidstan/phpstan', $parameters['tmpDir'] ?? null);
         $this->assertTrue($parameters['checkFoo'] ?? null);
         $this->assertFalse($parameters['reportUnmatchedIgnoredErrors'] ?? null);
-        $this->assertSame(['strict' => true], $parameters['fluidstan'] ?? null);
+        $this->assertSame(['strict' => true, 'enumConversion' => GeneratedConfigWriter::fluidConvertsEnums()], $parameters['fluidstan'] ?? null);
         $this->assertTrue(is_file(GeneratedConfigWriter::extensionFile()));
+    }
+
+    public function testEnumConversionFollowsTheInstalledFluid(): void
+    {
+        $source = (string) file_get_contents((string) (new \ReflectionClass(StrictArgumentProcessor::class))->getFileName());
+
+        $this->assertSame(str_contains($source, 'function convertValueToEnum('), GeneratedConfigWriter::fluidConvertsEnums());
+    }
+
+    public function testProjectParametersOverrideSingleFluidStanKeys(): void
+    {
+        $configuration = (new ConfigurationLoader())->fromParameters([
+            'strict' => true,
+            'phpstan' => ['parameters' => ['fluidstan' => ['enumConversion' => !GeneratedConfigWriter::fluidConvertsEnums()]]],
+        ], '/project');
+
+        (new GeneratedConfigWriter())->write($configuration, '/gen', $this->tmpDir . '/phpstan.neon', null);
+
+        $written = Neon::decode((string) file_get_contents($this->tmpDir . '/phpstan.neon'));
+        $this->assertIsArray($written);
+        $parameters = $written['parameters'] ?? null;
+        $this->assertIsArray($parameters);
+        $this->assertSame(['strict' => true, 'enumConversion' => !GeneratedConfigWriter::fluidConvertsEnums()], $parameters['fluidstan'] ?? null);
     }
 }

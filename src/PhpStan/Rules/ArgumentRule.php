@@ -4,30 +4,44 @@ declare(strict_types=1);
 
 namespace FluidStan\PhpStan\Rules;
 
+use FluidStan\PhpStan\EnumConversion;
 use FluidStan\Transpiler\TypeMapper;
 use PhpParser\Node\Expr\StaticCall;
 use PHPStan\Analyser\Scope;
 use PHPStan\PhpDoc\TypeStringResolver;
+use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\ReflectionProvider;
+use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\MixedType;
+use PHPStan\Type\NeverType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
+use PHPStan\Type\UnionType;
 use PHPStan\Type\VerbosityLevel;
 
 /**
  * ViewHelper and component arguments must satisfy the argument definition, as validated at
  * runtime by Fluid's StrictArgumentProcessor. In strict mode a scalar that passes only because
  * Fluid casts it to the declared type is reported as well.
+ *
+ * Where the installed Fluid converts a scalar to a case of the enum an argument is declared with,
+ * a constant that is a backing value or a case name passes, see EnumConversion.
  */
 final class ArgumentRule extends FacadeCallRule
 {
     private readonly TypeMapper $typeMapper;
 
+    private readonly EnumConversion $enumConversion;
+
     public function __construct(
         private readonly TypeStringResolver $typeStringResolver,
+        ReflectionProvider $reflectionProvider,
         private readonly bool $strict,
+        private readonly bool $convertsEnums,
     ) {
         $this->typeMapper = new TypeMapper();
+        $this->enumConversion = new EnumConversion($reflectionProvider);
     }
 
     protected function processFacadeCall(string $method, StaticCall $call, Scope $scope): array
@@ -62,6 +76,11 @@ final class ArgumentRule extends FacadeCallRule
                 ->build()];
         }
 
+        $enum = $this->convertsEnums ? $this->enumConversion->enum($declared) : null;
+        if ($enum instanceof ClassReflection) {
+            return $this->processEnumArgument($enum, $names[0]->getValue(), $viewHelpers[0]->getValue(), $declared, $acceptedType, $valueType);
+        }
+
         if (!$acceptedType->accepts($valueType, true)->yes()) {
             return [RuleErrorBuilder::message(\sprintf(
                 'Argument "%s" of %s expects %s, %s given.',
@@ -84,6 +103,71 @@ final class ArgumentRule extends FacadeCallRule
             'Argument "%s" of %s is declared as %s, %s given: Fluid casts the value.',
             $names[0]->getValue(),
             $viewHelpers[0]->getValue(),
+            $declared,
+            $valueType->describe(VerbosityLevel::typeOnly()),
+        ))->identifier('fluidstan.argument.cast')->build()];
+    }
+
+    /**
+     * An argument declared with an enum: besides the enum itself Fluid takes a scalar it can convert
+     * to a case. A constant is checked against the cases; a string or integer known by its type
+     * only may match one, which strict mode reports as a cast.
+     *
+     * @return list<IdentifierRuleError>
+     */
+    private function processEnumArgument(ClassReflection $enum, string $name, string $viewHelper, string $declared, Type $acceptedType, Type $valueType): array
+    {
+        $rest = TypeCombinator::remove($valueType, $acceptedType);
+        if ($rest instanceof NeverType) {
+            return [];
+        }
+
+        $unmatched = [];
+        $converted = false;
+        foreach ($rest instanceof UnionType ? $rest->getTypes() : [$rest] as $type) {
+            $constants = array_filter($type->getConstantScalarValues(), static fn(mixed $value): bool => \is_int($value) || \is_string($value));
+            if ($constants !== []) {
+                foreach ($constants as $constant) {
+                    if (!$this->enumConversion->converts($enum, $constant)) {
+                        $unmatched[] = var_export($constant, true);
+                    }
+                }
+
+                continue;
+            }
+
+            if (!$this->enumConversion->mayConvert($enum, $type)) {
+                return [RuleErrorBuilder::message(\sprintf(
+                    'Argument "%s" of %s expects %s, %s given.',
+                    $name,
+                    $viewHelper,
+                    $acceptedType->describe(VerbosityLevel::typeOnly()),
+                    $valueType->describe(VerbosityLevel::typeOnly()),
+                ))->identifier('fluidstan.argument.type')->build()];
+            }
+
+            $converted = true;
+        }
+
+        if ($unmatched !== []) {
+            return [RuleErrorBuilder::message(\sprintf(
+                'Argument "%s" of %s expects %s, %s given: no case matches. %s',
+                $name,
+                $viewHelper,
+                $acceptedType->describe(VerbosityLevel::typeOnly()),
+                implode('|', $unmatched),
+                $this->enumConversion->describeCases($enum),
+            ))->identifier('fluidstan.argument.type')->build()];
+        }
+
+        if (!$this->strict || !$converted) {
+            return [];
+        }
+
+        return [RuleErrorBuilder::message(\sprintf(
+            'Argument "%s" of %s is declared as %s, %s given: Fluid converts the value to a case and rejects it when none matches.',
+            $name,
+            $viewHelper,
             $declared,
             $valueType->describe(VerbosityLevel::typeOnly()),
         ))->identifier('fluidstan.argument.cast')->build()];

@@ -1,0 +1,9 @@
+<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers" data-namespace-typo3-fluid="true">
+<f:argument name="icon" type="FluidStan\Tests\Fixtures\Enum\Model\Icon" />
+<f:argument name="priority" type="FluidStan\Tests\Fixtures\Enum\Model\Priority" optional="{true}" />
+<f:argument name="suit" type="FluidStan\Tests\Fixtures\Enum\Model\Suit" optional="{true}" />
+<f:argument name="nothing" type="FluidStan\Tests\Fixtures\Enum\Model\Nothing" optional="{true}" />
+<f:argument name="either" type="FluidStan\Tests\Fixtures\Enum\Model\Icon|string[]" optional="{true}" />
+
+<span>{icon.value}</span>
+</html>

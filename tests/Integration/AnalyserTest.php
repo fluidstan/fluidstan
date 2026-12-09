@@ -8,7 +8,9 @@ use Composer\InstalledVersions;
 use FluidStan\Analyser;
 use FluidStan\Configuration\ConfigurationLoader;
 use FluidStan\Diagnostics\Diagnostic;
+use FluidStan\Tests\Fixtures\Enum\Components\EnumCollection;
 use FluidStan\Tests\TemporaryDirectory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -142,6 +144,119 @@ final class AnalyserTest extends TestCase
             'Scoped.html:9 fluidstan.property.unresolvable',
         ], $actual);
         $this->assertSame(12, $result->templateCount);
+    }
+
+    /**
+     * A scalar passed to an argument declared with an enum, with a Fluid that converts it to a case.
+     *
+     * @param list<string> $expected
+     */
+    #[DataProvider('enumArguments')]
+    public function testEnumArgumentsFollowFluidsConversion(bool $enumConversion, bool $strict, array $expected): void
+    {
+        $this->assertSame($expected, $this->analyseEnumFixtures($enumConversion, $strict));
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, list<string>}>
+     */
+    public static function enumArguments(): iterable
+    {
+        $rejected = [
+            // a constant that is neither a backing value nor a case name; names are case sensitive
+            'Enums.html:20 fluidstan.argument.type',
+            'Enums.html:20 fluidstan.argument.type',
+            'Enums.html:20 fluidstan.argument.type',
+            // a private constant, "02" for an int backed enum and a case of another enum
+            'Enums.html:21 fluidstan.argument.type',
+            'Enums.html:21 fluidstan.argument.type',
+            'Enums.html:21 fluidstan.argument.type',
+            // one of two possible constants matches no case
+            'Enums.html:22 fluidstan.argument.type',
+        ];
+        $neverConverted = [
+            // an int for a string backed enum, a float, an int for an enum without backing values
+            'Enums.html:24 fluidstan.argument.type',
+            'Enums.html:24 fluidstan.argument.type',
+            'Enums.html:24 fluidstan.argument.type',
+            'Enums.html:25 fluidstan.argument.type',
+            // a union type that contains an enum is validated as declared
+            'Enums.html:26 fluidstan.argument.type',
+            // an enum without cases takes no scalar at all
+            'Enums.html:28 fluidstan.argument.type',
+        ];
+
+        yield 'a string or int that is not constant may match a case' => [true, false, [...$rejected, ...$neverConverted]];
+        yield 'strict mode reports the value that is not constant, a matching constant passes' => [true, true, [
+            ...$rejected,
+            'Enums.html:23 fluidstan.argument.cast',
+            'Enums.html:23 fluidstan.argument.cast',
+            'Enums.html:23 fluidstan.argument.cast',
+            ...$neverConverted,
+        ]];
+        yield 'a Fluid without the conversion takes the enum only' => [false, false, [
+            ...array_fill(0, 3, 'Enums.html:14 fluidstan.argument.type'),
+            ...array_fill(0, 2, 'Enums.html:15 fluidstan.argument.type'),
+            ...array_fill(0, 3, 'Enums.html:16 fluidstan.argument.type'),
+            ...array_fill(0, 2, 'Enums.html:17 fluidstan.argument.type'),
+            'Enums.html:18 fluidstan.argument.type',
+            'Enums.html:19 fluidstan.argument.type',
+            ...array_fill(0, 3, 'Enums.html:20 fluidstan.argument.type'),
+            ...array_fill(0, 3, 'Enums.html:21 fluidstan.argument.type'),
+            'Enums.html:22 fluidstan.argument.type',
+            ...array_fill(0, 3, 'Enums.html:23 fluidstan.argument.type'),
+            ...array_fill(0, 3, 'Enums.html:24 fluidstan.argument.type'),
+            'Enums.html:25 fluidstan.argument.type',
+            ...array_fill(0, 2, 'Enums.html:26 fluidstan.argument.type'),
+            'Enums.html:27 fluidstan.argument.type',
+            ...array_fill(0, 2, 'Enums.html:28 fluidstan.argument.type'),
+        ]];
+    }
+
+    public function testAConstantWithoutACaseNamesTheValidOnes(): void
+    {
+        $messages = $this->analyseEnumFixtures(true, false, static fn(Diagnostic $d): string => $d->message);
+
+        $this->assertContains(
+            'Argument "icon" of fe:atom.chip expects FluidStan\\Tests\\Fixtures\\Enum\\Model\\Icon, \'doesNotExist\' given: no case matches. Valid values: \'add\', \'remove\'. Valid case names: ADD, REMOVE.',
+            $messages,
+        );
+        $this->assertContains(
+            'Argument "suit" of fe:atom.chip expects FluidStan\\Tests\\Fixtures\\Enum\\Model\\Suit|null, \'hearts\' given: no case matches. Valid case names: HEARTS, SPADES.',
+            $messages,
+        );
+        $this->assertContains(
+            'Argument "icon" of fe:atom.chip expects FluidStan\\Tests\\Fixtures\\Enum\\Model\\Icon, \'nope\' given: no case matches. Valid values: \'add\', \'remove\'. Valid case names: ADD, REMOVE.',
+            $messages,
+        );
+        $this->assertContains(
+            'Argument "icon" of fe:atom.chip expects FluidStan\\Tests\\Fixtures\\Enum\\Model\\Icon, int given.',
+            $messages,
+        );
+    }
+
+    /**
+     * @param (\Closure(Diagnostic): string)|null $describe
+     * @return list<string>
+     */
+    private function analyseEnumFixtures(bool $enumConversion, bool $strict, ?\Closure $describe = null): array
+    {
+        $root = __DIR__ . '/../Fixtures/Enum';
+        $configuration = (new ConfigurationLoader())->fromParameters([
+            'paths' => ['Templates'],
+            'suffixes' => ['.html'],
+            'namespaces' => ['fe' => EnumCollection::class],
+            'strict' => $strict,
+            // The installed Fluid decides otherwise; no released one converts yet
+            'phpstan' => ['parameters' => ['fluidstan' => ['enumConversion' => $enumConversion]]],
+        ], $root)->withTmpDir($this->tmpDir);
+        $autoload = \dirname(__DIR__, 2) . '/vendor/autoload.php';
+        $result = (new Analyser($configuration, $autoload, \dirname($autoload) . '/bin/phpstan'))->analyse();
+
+        return array_map(
+            $describe ?? static fn(Diagnostic $d): string => \sprintf('%s:%s %s', basename($d->file), $d->line, $d->identifier),
+            $result->diagnostics->all(),
+        );
     }
 
     /**
