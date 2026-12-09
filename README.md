@@ -111,6 +111,24 @@ Argument values are checked the way Fluid validates them: a scalar passed to a `
 argument and becomes `0` at runtime. Union types such as `string|int` are never cast and are
 checked member by member, as Fluid does. Strict mode reports the casts.
 
+An argument declared with an enum takes a case of it. Fluid is about to convert a scalar to a case as
+well ([TYPO3/Fluid#1396](https://github.com/TYPO3/Fluid/pull/1396), in no release yet); FluidStan
+follows the Fluid it runs with and accepts the scalar only when the installed
+`StrictArgumentProcessor` converts it. Then `icon="add"` passes for a backing value, for an
+integer-like string of an `int` backed enum and for a case name, short (`ADD`) or fully qualified
+(`Vendor\Site\Type\Icon::ADD`). A constant that matches no case is reported with the valid values
+and names, a `string` or `int` that is not constant passes because it may match one, and a union
+type that contains an enum, such as `Icon|string`, is never converted. To decide yourself, for a
+patched Fluid that FluidStan does not recognise for instance, set it in `fluidstan.neon`:
+
+```neon
+parameters:
+    phpstan:
+        parameters:
+            fluidstan:
+                enumConversion: true
+```
+
 PHPStan's rule level is not configurable: FluidStan's checks implement Fluid's semantics and run
 regardless of the level, and the generated code contains none of the constructs the levels add checks for.
 The file is read by Nette's configuration loader, extended the way PHPStan extends it, and validated
@@ -210,7 +228,7 @@ false` keeps it off and ends the note.
 
 | Identifier | Reported |
 | --- | --- |
-| `fluidstan.argument.cast` | A scalar passed to a `string`, `int` or `float` argument that Fluid casts, losing information: a string to `int` becomes `0`, a bool to `string` becomes `1` or an empty string. An integer or an integer-like numeric string for `int`, a number for `string`, still passes. |
+| `fluidstan.argument.cast` | A scalar passed to a `string`, `int` or `float` argument that Fluid casts, losing information: a string to `int` becomes `0`, a bool to `string` becomes `1` or an empty string. An integer or an integer-like numeric string for `int`, a number for `string`, still passes. For an enum argument, a `string` or `int` that is not constant: Fluid converts it to a case and rejects it when none matches. A constant that is a backing value or a case name still passes. |
 | `fluidstan.property.nullable` | A path through a value that may be null, such as `{item.parent.title}` with a nullable parent: Fluid yields null. Inside `<f:if condition="{item.parent}">` the value is known to be set and nothing is reported. |
 | `if.alwaysTrue`, `if.alwaysFalse`, `booleanAnd.*`, `booleanOr.*`, `booleanNot.*`, `ternary.*` | A condition the types decide, such as `<f:if condition="{item}">` on an object that cannot be null or a bare `'false'`; reported by PHPStan's own rules on the generated code. A string stays open because `"false"` and `"0"` are false, and so does a `Countable`, which may be empty. |
 | `fluidstan.comparison.loose` | A comparison of scalars of different kinds, such as `{count} == '5'` or `{flag} == 1`: Fluid compares with PHP's loose operators, so the outcome depends on type juggling. `===` and `!==` are never reported; a `Countable` compares as a bool. |

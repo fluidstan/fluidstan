@@ -21,6 +21,7 @@
     "require": {
         "php": "^8.2",
         "ext-ctype": "*",
+        "ext-filter": "*",
         "composer-runtime-api": "^2.2",
         "nette/di": "^3.2",
         "nette/neon": "^3.4",

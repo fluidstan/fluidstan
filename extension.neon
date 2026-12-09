@@ -1,6 +1,7 @@
 parametersSchema:
     fluidstan: structure([
         strict: bool()
+        enumConversion: bool()
     ])
 
 parameters:
@@ -8,6 +9,11 @@ parameters:
         # Also report what Fluid tolerates silently: cast argument values, paths through null,
         # conditions that are always true or false, loose comparisons, rendered booleans
         strict: false
+        # Fluid converts a scalar to a case of the enum an argument is declared with; set by FluidStan
+        # after the installed Fluid, see GeneratedConfigWriter::fluidConvertsEnums()
+        # Once the minimum Fluid version is the release that has the conversion, drop this parameter
+        # and the detection and convert always
+        enumConversion: false
 
 services:
     -
@@ -42,6 +48,7 @@ services:
         class: FluidStan\PhpStan\Rules\ArgumentRule
         arguments:
             strict: %fluidstan.strict%
+            convertsEnums: %fluidstan.enumConversion%
         tags:
             - phpstan.rules.rule
     -
