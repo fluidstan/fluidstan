@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FluidStan\Tests\Integration;
 
+use Composer\InstalledVersions;
 use FluidStan\Analyser;
 use FluidStan\Configuration\ConfigurationLoader;
 use FluidStan\Diagnostics\Diagnostic;
@@ -29,6 +30,10 @@ final class AnalyserTest extends TestCase
             static fn(Diagnostic $d): string => \sprintf('%s:%s %s', basename($d->file), $d->line, $d->identifier),
             $result->diagnostics->all(),
         );
+        // PHPStan narrows after a loose comparison with a literal that null does not equal since 2.3.6
+        $looseEqualityNarrows = version_compare((string) InstalledVersions::getVersion('phpstan/phpstan'), '2.3.6', '>=');
+        $unlessNarrowed = static fn(string ...$errors): array => $looseEqualityNarrows ? [] : $errors;
+
         $this->assertSame([
             // variables assigned by ViewHelpers are typed from the tag, the configuration or the code
             'Assigned.html:10 fluidstan.property.unresolvable',
@@ -100,7 +105,8 @@ final class AnalyserTest extends TestCase
             'Arguments.html:9 fluid.parser',
             // a nullable value is not null inside f:if, in && chains, in f:else if, after === and
             // after a size comparison; it stays nullable in the else branch, after ||, behind !,
-            // in a condition on a property path and after == (PHPStan is cautious with loose equality);
+            // in a condition on a property path, after != and after == with a value null equals, 0 for
+            // instance; == with any other literal narrows as far as the installed PHPStan does;
             // a Countable is compared as a bool by Fluid, so its branches are never dead (lines 31-35)
             'Conditions.html:9 fluidstan.argument.type',
             'Conditions.html:11 fluidstan.argument.type',
@@ -111,15 +117,14 @@ final class AnalyserTest extends TestCase
             'Conditions.html:16 fluidstan.argument.type',
             'Conditions.html:17 fluidstan.argument.type',
             'Conditions.html:17 fluidstan.argument.type',
-            'Conditions.html:18 fluidstan.argument.type',
-            'Conditions.html:19 fluidstan.argument.type',
+            ...$unlessNarrowed('Conditions.html:18 fluidstan.argument.type', 'Conditions.html:19 fluidstan.argument.type'),
             'Conditions.html:20 fluidstan.argument.type',
-            'Conditions.html:23 fluidstan.argument.type',
+            ...$unlessNarrowed('Conditions.html:23 fluidstan.argument.type'),
             'Conditions.html:24 fluidstan.argument.type',
-            'Conditions.html:25 fluidstan.argument.type',
+            ...$unlessNarrowed('Conditions.html:25 fluidstan.argument.type'),
             'Conditions.html:26 fluidstan.argument.type',
             'Conditions.html:26 fluidstan.argument.type',
-            'Conditions.html:27 fluidstan.argument.type',
+            ...$unlessNarrowed('Conditions.html:27 fluidstan.argument.type'),
             'Conditions.html:28 fluidstan.argument.type',
             'Conditions.html:30 fluidstan.argument.type',
             'Conditions.html:31 fluidstan.argument.type',

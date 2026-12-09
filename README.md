@@ -275,9 +275,11 @@ What does **not** narrow, on purpose:
   `Countable` as false while PHP treats them as true, so FluidStan cannot claim the value is empty there
 - the operands of `||`
 - a condition on a property path, `{item.title}`, says nothing about `item` itself
-- the loose comparisons `==` and `!=`, even against a literal: `{label} == 'abc'` leaves `label` as
-  `string|null`. Fluid applies the PHP operator, and PHPStan is deliberately cautious with loose
-  comparisons. `===`, `!==`, `<`, `<=`, `>` and `>=` narrow the way they do in PHP
+- the loose comparison `!=`, and `==` with a value that null equals too: after `{count} == 0` the
+  `count` is still `int|null`. Fluid applies the PHP operator, so a comparison narrows exactly as far
+  as PHPStan narrows it in PHP: `===`, `!==`, `<`, `<=`, `>` and `>=` do, and from PHPStan 2.3.6 on so
+  does `==` with a literal null cannot equal, `{label} == 'abc'` makes `label` a `string`. Earlier
+  PHPStan versions leave it as `string|null`
 - comparisons involving a value that may be a `Countable` or `UnsafeHTML`: Fluid compares a bool or
   a string in their place, so an empty `ObjectStorage` does equal `0` there, and PHPStan's reasoning
   about the object would be wrong

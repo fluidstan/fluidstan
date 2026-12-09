@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Loose equality with PHPStan 2.3.6 and later.** PHPStan narrows after `==` with a literal that null
+  cannot equal since 2.3.6, and FluidStan hands comparisons to PHPStan: inside
+  `<f:if condition="{label} == 'abc'">` a `string|null` is a `string` now, where it used to stay
+  nullable. Nothing changes with earlier PHPStan versions. The README's "Conditions" section and the
+  test suite, which expected the earlier outcome with every version, follow.
+
 ## 0.3.1
 
 FluidStan works with PHPStan 2.3.5 and later again.
