@@ -210,6 +210,8 @@ final class AnalyserTest extends TestCase
             ...array_fill(0, 2, 'Enums.html:26 fluidstan.argument.type'),
             'Enums.html:27 fluidstan.argument.type',
             ...array_fill(0, 2, 'Enums.html:28 fluidstan.argument.type'),
+            // an enum passed to an optional enum argument is fine, a string next to it is not
+            'Enums.html:36 fluidstan.argument.type',
         ]];
     }
 
