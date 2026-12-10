@@ -26,4 +26,12 @@
 <fe:atom.chip icon="add" either="add" />
 <fe:atom.chip icon="add" either="{icon}" />
 <fe:atom.chip icon="add" nothing="{name}" />
+<f:comment>
+    @var FluidStan\Tests\Fixtures\Enum\Model\Priority priority
+    @var FluidStan\Tests\Fixtures\Enum\Model\Priority|null maybePriority
+    @var FluidStan\Tests\Fixtures\Enum\Model\Priority|'HIGH' mixedPriority
+</f:comment>
+<fe:atom.chip icon="{icon}" priority="{priority}" />
+<fe:atom.chip icon="{icon}" priority="{maybePriority}" />
+<fe:atom.chip icon="{icon}" priority="{mixedPriority}" />
 </html>

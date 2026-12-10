@@ -117,7 +117,13 @@ final class ArgumentRule extends FacadeCallRule
      */
     private function processEnumArgument(ClassReflection $enum, string $name, string $viewHelper, string $declared, Type $acceptedType, Type $valueType): array
     {
-        $rest = TypeCombinator::remove($valueType, $acceptedType);
+        // One member at a time: PHPStan 2.3.7 removes a union from a sealed hierarchy such as an enum
+        // in one go, which leaves Priority~Priority instead of never for Priority|null
+        $rest = $valueType;
+        foreach ($acceptedType instanceof UnionType ? $acceptedType->getTypes() : [$acceptedType] as $accepted) {
+            $rest = TypeCombinator::remove($rest, $accepted);
+        }
+
         if ($rest instanceof NeverType) {
             return [];
         }

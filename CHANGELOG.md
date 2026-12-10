@@ -23,6 +23,14 @@
   test suite, which expected the earlier outcome with every version, follow.
 - `fluidstan` keys under `phpstan.parameters` are merged with FluidStan's own instead of replacing them.
 
+### Fixed
+
+- **Enum passed to an optional enum argument.** With PHPStan 2.3.7 a value typed with the enum, such as
+  `Priority` or `Priority|null`, was reported as `fluidstan.argument.type` when it went to an optional
+  argument declared with the same enum, and the message named the same type on both sides. PHPStan
+  removes a union from an enum in one step since 2.3.7, which left `Priority~Priority` instead of
+  nothing. The members of the accepted type are removed one at a time again.
+
 ## 0.3.1
 
 FluidStan works with PHPStan 2.3.5 and later again.
